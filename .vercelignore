@@ -4,4 +4,5 @@ __pycache__/
 all_tickets_ml_balanced_52837.csv
 TicketsyStem.ipynb
 artifacts/*.pth
+artifacts/*.pkl
 .git/

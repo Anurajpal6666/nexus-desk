@@ -1,4 +1,6 @@
 -r requirements.txt
+scikit-learn
+joblib
 torch
 pandas
 matplotlib

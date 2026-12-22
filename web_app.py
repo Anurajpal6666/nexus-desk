@@ -23,7 +23,6 @@ warnings.filterwarnings("ignore", category=UserWarning)
 
 from ticket_system import config
 from ticket_system.database import get_db, save_ticket
-from ticket_system.predictor import Predictor
 
 app = Flask(
     __name__,
@@ -42,10 +41,12 @@ def _add_perf_headers(response):
         response.headers["Cache-Control"] = "no-store"
     return response
 
-# Load existing trained PyTorch + TF-IDF model once (without modifying ticket_system)
-_predictor: Predictor | None = None
+
+# Load the trained 3-model Predictor once (PyTorch locally, pure NumPy+JSON on Vercel)
+_predictor = None
 _predictor_error: str | None = None
 try:
+    from ticket_system.predictor import Predictor
     _predictor = Predictor()
 except Exception as exc:  # pragma: no cover
     _predictor_error = str(exc)

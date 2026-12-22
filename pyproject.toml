@@ -1,2 +1,11 @@
+[project]
+name = "nexus-desk"
+version = "1.0.0"
+requires-python = ">=3.10"
+dependencies = [
+    "flask>=3.0.0",
+    "numpy>=1.26.0",
+]
+
 [tool.vercel]
 entrypoint = "web_app:app"
