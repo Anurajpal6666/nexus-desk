@@ -1,18 +1,21 @@
-"""PyTorch model definition."""
+"""PyTorch model definition matching the trained 3-layer MLP weights."""
 import torch.nn as nn
 
-from .config import DROPOUT, HIDDEN_SIZE
+from .config import DROPOUT_1, DROPOUT_2, HIDDEN_1, HIDDEN_2
 
 
 class TicketClassifier(nn.Module):
-    def __init__(self, input_size, num_classes, hidden_size=HIDDEN_SIZE):
+    def __init__(self, input_dim, num_classes):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(input_size, hidden_size),
+        self.network = nn.Sequential(
+            nn.Linear(input_dim, HIDDEN_1),
             nn.ReLU(),
-            nn.Dropout(DROPOUT),
-            nn.Linear(hidden_size, num_classes),
+            nn.Dropout(DROPOUT_1),
+            nn.Linear(HIDDEN_1, HIDDEN_2),
+            nn.ReLU(),
+            nn.Dropout(DROPOUT_2),
+            nn.Linear(HIDDEN_2, num_classes),
         )
 
     def forward(self, x):
-        return self.net(x)
+        return self.network(x)

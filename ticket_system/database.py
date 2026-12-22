@@ -1,4 +1,4 @@
-"""SQLite ticket storage with automatic department routing."""
+"""SQLite ticket storage for NEXUS Desk (3-model compatible)."""
 import sqlite3
 
 from . import config
@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS it_tickets (
     ticket_id INTEGER PRIMARY KEY AUTOINCREMENT,
     problem TEXT NOT NULL UNIQUE,
     topic_group TEXT,
-    subcategory TEXT,
     sub_confidence REAL,
     priority TEXT,
     priority_reason TEXT,
@@ -21,18 +20,15 @@ CREATE TABLE IF NOT EXISTS it_tickets (
 
 
 def get_db():
+    """Open SQLite database and ensure the it_tickets table exists."""
     conn = sqlite3.connect(config.DB_PATH)
-    # Migrate gracefully if an older single-model schema exists in support.db
-    cols = {row[1] for row in conn.execute("PRAGMA table_info(it_tickets)").fetchall()}
-    if cols and "topic_group" not in cols:
-        conn.execute("ALTER TABLE it_tickets RENAME TO it_tickets_legacy")
-        conn.commit()
     conn.execute(CREATE_TABLE_SQL)
     conn.commit()
     return conn
 
 
 def save_ticket(conn, predictor, problem_text):
+    """Classify a ticket with the 3-model predictor and save it to SQLite."""
     clean_input = problem_text.strip()
     if not clean_input:
         print("Empty ticket text.")
@@ -51,18 +47,18 @@ def save_ticket(conn, predictor, problem_text):
     cur = conn.execute(
         """
         INSERT INTO it_tickets (
-            problem, topic_group, subcategory, sub_confidence,
-            priority, priority_reason, reason_confidence, department, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            problem, topic_group, sub_confidence,
+            priority, priority_reason, reason_confidence,
+            department, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             clean_input,
             result["topic_group"],
-            result["subcategory"],
             result["category_confidence"],
             result["priority"],
             result["priority_reason"],
-            result["priority_confidence"],
+            result["reason_confidence"],
             result["department"],
             result["status"],
         ),
@@ -70,17 +66,33 @@ def save_ticket(conn, predictor, problem_text):
     conn.commit()
     new_id = cur.lastrowid
     print(
-        f"Saved ticket_id={new_id} | {result['topic_group']} ({result['subcategory']}) -> "
-        f"{result['department']} | Priority: {result['priority']} "
-        f"(Cat: {result['category_confidence']}%, Prio: {result['priority_confidence']}%)"
+        f"Saved ticket_id={new_id} | {result['topic_group']} -> {result['department']} | "
+        f"Priority: {result['priority']} ({result['priority_reason']})"
     )
     return new_id
 
 
+def get_ticket(conn, ticket_id):
+    """Fetch a single ticket row as a dict."""
+    conn.row_factory = sqlite3.Row
+    row = conn.execute(
+        """
+        SELECT ticket_id, problem, topic_group, sub_confidence,
+               priority, priority_reason, reason_confidence,
+               department, status, created_at
+        FROM it_tickets
+        WHERE ticket_id = ?
+        """,
+        (ticket_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
 def list_tickets(conn):
+    """Print all saved tickets in a clean table."""
     rows = conn.execute(
         """
-        SELECT ticket_id, topic_group, subcategory, priority, department, status, problem
+        SELECT ticket_id, topic_group, priority, priority_reason, department, status, problem
         FROM it_tickets
         ORDER BY ticket_id
         """
@@ -88,13 +100,14 @@ def list_tickets(conn):
     if not rows:
         print("No tickets saved.")
         return
+
     print(
-        f"{'ID':<4}{'Topic':<22}{'Subcategory':<32}{'Priority':<9}"
+        f"{'ID':<4}{'Topic':<22}{'Priority':<9}{'Reason':<36}"
         f"{'Department':<23}{'Status':<15}Problem"
     )
-    print("-" * 120)
-    for tid, topic, subcat, priority, dept, status, problem in rows:
+    print("-" * 135)
+    for tid, topic, priority, reason, dept, status, problem in rows:
         print(
-            f"{tid:<4}{(topic or ''):<22}{(subcat or ''):<32}{(priority or ''):<9}"
+            f"{tid:<4}{(topic or ''):<22}{(priority or ''):<9}{(reason or '')[:34]:<36}"
             f"{(dept or ''):<23}{(status or ''):<15}{problem}"
         )

@@ -26,6 +26,17 @@ from ticket_system.database import get_db, save_ticket
 from ticket_system.predictor import Predictor
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 3600
+app.config["TEMPLATES_AUTO_RELOAD"] = True
+
+
+@app.after_request
+def _add_perf_headers(response):
+    if request.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "public, max-age=3600"
+    elif request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 # Load existing trained PyTorch + TF-IDF model once (without modifying ticket_system)
 _predictor: Predictor | None = None
@@ -252,7 +263,7 @@ def api_state():
 
         ticket_rows = conn.execute(
             """
-            SELECT t.ticket_id, t.problem, t.topic_group, t.subcategory,
+            SELECT t.ticket_id, t.problem, t.topic_group,
                    t.sub_confidence, t.priority, t.priority_reason,
                    t.reason_confidence, t.department, t.status, t.created_at,
                    w.routed_department, w.assigned_staff_id, w.assigned_staff_name,
@@ -374,6 +385,7 @@ def api_create_ticket():
         topic_group = saved["topic_group"] or "Miscellaneous"
         department = config.DEPARTMENT_MAP.get(topic_group, "General Helpdesk")
         priority = saved["priority"] or "Medium"
+        priority_reason = saved["priority_reason"] or ""
         duration = duration_override or DEFAULT_DURATION_BY_PRIORITY.get(priority, 30)
 
         # 3. Assign an available human from that department (or queue if all busy)
@@ -403,7 +415,11 @@ def api_create_ticket():
                 """,
                 (ticket_id, resolve_at, staff["staff_id"]),
             )
-            message = f"Ticket #{ticket_id} classified as {topic_group} ({department}) and assigned to {staff['name']} ({duration}s)."
+            reason_part = f" ({priority_reason})" if priority_reason else ""
+            message = (
+                f"Ticket #{ticket_id}: {topic_group} → {department} · {priority} priority{reason_part}. "
+                f"Assigned to {staff['name']} ({duration}s)."
+            )
         else:
             conn.execute(
                 """
@@ -418,15 +434,19 @@ def api_create_ticket():
                 "UPDATE it_tickets SET department = ?, status = 'Queued' WHERE ticket_id = ?",
                 (department, ticket_id),
             )
-            message = f"Ticket #{ticket_id} classified as {topic_group} ({department}). All staff are busy — queued for the next available person."
+            reason_part = f" ({priority_reason})" if priority_reason else ""
+            message = (
+                f"Ticket #{ticket_id}: {topic_group} → {department} · {priority} priority{reason_part}. "
+                f"All staff are busy — queued for the next available member."
+            )
 
         conn.commit()
         return jsonify(
             {
                 "ticket_id": ticket_id,
                 "topic_group": topic_group,
-                "subcategory": saved["subcategory"],
                 "priority": priority,
+                "priority_reason": priority_reason,
                 "department": department,
                 "assigned_to": staff["name"] if staff else None,
                 "duration_seconds": duration,
