@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS Desk — Company Ticket &amp; Staff Assignment</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <h1 class="site-title">NEXUS Desk</h1>
+        <p class="site-sub">Company Ticket Classification &amp; Staff Assignment</p>
+      </div>
+      <div class="header-status">
+        <span id="modelStatus" class="pill pill-green">Model Loaded</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Simple Summary Strip (Plain Solid Boxes, No Gradients) -->
+    <section class="stats-row" aria-label="Summary">
+      <div class="stat-box">
+        <span class="stat-label">Total Tickets</span>
+        <strong id="statTotal" class="stat-num">0</strong>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">In Progress</span>
+        <strong id="statInProgress" class="stat-num">0</strong>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Queued</span>
+        <strong id="statQueued" class="stat-num">0</strong>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Resolved</span>
+        <strong id="statResolved" class="stat-num">0</strong>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Staff Available</span>
+        <strong id="statStaffFree" class="stat-num">0 / 0</strong>
+      </div>
+    </section>
+
+    <!-- Submit Task Box -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Submit a Ticket / Task</h2>
+        <span class="hint-text">Your ML model classifies the task, picks an available person in that department, and starts a timer.</span>
+      </div>
+
+      <form id="ticketForm" onsubmit="submitTicket(event)">
+        <div class="form-row">
+          <div class="form-field grow">
+            <label for="ticketText">Problem Description</label>
+            <textarea
+              id="ticketText"
+              rows="3"
+              placeholder="Describe the issue (e.g. My laptop cannot connect to office Wi-Fi, or I need to update my payroll bank details)..."
+              required
+            ></textarea>
+          </div>
+          <div class="form-field duration-field">
+            <label for="durationSelect">Resolution Time</label>
+            <select id="durationSelect">
+              <option value="auto">Auto by Priority (Low 20s / Med 30s / High 45s)</option>
+              <option value="15">15 seconds</option>
+              <option value="30">30 seconds</option>
+              <option value="60">1 minute (60s)</option>
+              <option value="120">2 minutes (120s)</option>
+            </select>
+            <button id="submitBtn" type="submit" class="btn btn-primary full-width">Submit &amp; Assign</button>
+          </div>
+        </div>
+
+        <div class="examples-row">
+          <span class="examples-label">Quick examples:</span>
+          <button type="button" class="link-btn" onclick="useExample('My office laptop cannot connect to the company Wi-Fi after restart.')">IT Hardware (Wi-Fi)</button>
+          <button type="button" class="link-btn" onclick="useExample('I need to update my payroll direct deposit and tax form with HR.')">HR (Payroll)</button>
+          <button type="button" class="link-btn" onclick="useExample('Please grant me VPN and SSO login access for the staging server.')">IT Access (VPN)</button>
+          <button type="button" class="link-btn" onclick="useExample('Our shared OneDrive folder is completely full and blocking uploads.')">IT Storage (Cloud)</button>
+        </div>
+      </form>
+
+      <div id="feedbackBox" class="feedback hidden"></div>
+    </section>
+
+    <!-- Simple Tabs -->
+    <div class="tabs-bar">
+      <button class="tab-btn active" data-tab="tickets" onclick="switchTab('tickets')">
+        Tickets (<span id="tabTicketsCount">0</span>)
+      </button>
+      <button class="tab-btn" data-tab="staff" onclick="switchTab('staff')">
+        Company Staff (<span id="tabStaffCount">0</span>)
+      </button>
+    </div>
+
+    <!-- Tab 1: Tickets Table -->
+    <section id="tab-tickets" class="panel tab-panel active">
+      <div class="panel-head">
+        <h2>Tickets &amp; Live Resolution Timers</h2>
+        <select id="ticketStatusFilter" class="compact-select" onchange="renderTickets()">
+          <option value="All">All Statuses</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Queued">Queued</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Problem</th>
+              <th>Class / Department</th>
+              <th>Priority</th>
+              <th>Assigned Person</th>
+              <th>Time Left</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="ticketsBody">
+            <tr><td colspan="8" class="empty-cell">No tickets yet. Submit a task above to assign a team member.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 2: Company Staff Directory -->
+    <section id="tab-staff" class="panel tab-panel">
+      <div class="panel-head">
+        <h2>Company Staff (HR, IT &amp; Support Teams)</h2>
+        <div class="panel-controls">
+          <select id="staffDeptFilter" class="compact-select" onchange="renderStaff()">
+            <option value="All">All Departments</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Simple Add Staff Form -->
+      <form id="addStaffForm" class="add-staff-row" onsubmit="addStaff(event)">
+        <input id="newStaffName" type="text" placeholder="Employee Name (e.g. Rohan Kumar)" required />
+        <select id="newStaffDept" required></select>
+        <input id="newStaffRole" type="text" placeholder="Role (e.g. HR Executive / IT Tech)" required />
+        <button type="submit" class="btn btn-secondary">Add Person</button>
+      </form>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Role</th>
+              <th>Availability</th>
+              <th>Current Task</th>
+              <th>Free In</th>
+              <th>Resolved</th>
+            </tr>
+          </thead>
+          <tbody id="staffBody">
+            <tr><td colspan="7" class="empty-cell">Loading staff...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
