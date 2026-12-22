@@ -16,8 +16,9 @@ PRIORITY_ENCODER_PATH = ARTIFACT_DIR / "priority_encoder.pkl"
 REASON_ENCODER_PATH = ARTIFACT_DIR / "reason_encoder.pkl"
 MODEL_CONFIG_PATH = ARTIFACT_DIR / "model_config.pkl"
 
-# Database and dataset paths
-DB_PATH = Path(os.getenv("SQLITE_DB_PATH", BASE_DIR / "support.db"))
+# Database and dataset paths (use writable /tmp on Vercel serverless)
+_default_db = Path("/tmp/support.db") if os.getenv("VERCEL") else BASE_DIR / "support.db"
+DB_PATH = Path(os.getenv("SQLITE_DB_PATH", _default_db))
 DEFAULT_CSV = Path(os.getenv("TICKETS_CSV_PATH", BASE_DIR / "all_tickets_ml_balanced_52837.csv"))
 
 # CSV column names
