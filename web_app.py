@@ -25,7 +25,11 @@ from ticket_system import config
 from ticket_system.database import get_db, save_ticket
 from ticket_system.predictor import Predictor
 
-app = Flask(__name__, template_folder="templates", static_folder="static")
+app = Flask(
+    __name__,
+    template_folder=str(config.BASE_DIR / "templates"),
+    static_folder=str(config.BASE_DIR / "static"),
+)
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 3600
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 

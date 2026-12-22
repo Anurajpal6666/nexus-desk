@@ -264,6 +264,14 @@ def train(csv_path=config.DEFAULT_CSV, epochs=config.EPOCHS, batch_size=config.B
     joblib.dump(priority_enc, config.PRIORITY_ENCODER_PATH)
     joblib.dump(reason_enc, config.REASON_ENCODER_PATH)
     joblib.dump(model_config, config.MODEL_CONFIG_PATH)
+
+    # Also export compact float16 NumPy weights for lightweight serverless deployment (Vercel)
+    np_arrays = {}
+    for prefix, model in [("topic", topic_model), ("priority", priority_model), ("reason", reason_model)]:
+        for k, v in model.state_dict().items():
+            np_arrays[f"{prefix}_{k}"] = v.detach().cpu().numpy().astype(np.float16)
+    np.savez_compressed(config.WEIGHTS_NP_PATH, **np_arrays)
+
     print(f"\nStep 7: Saved all artifacts to {config.ARTIFACT_DIR}")
 
     run_sanity_check()

@@ -1,7 +1,4 @@
-pandas
+flask
 numpy
-torch
 scikit-learn
 joblib
-flask
-matplotlib

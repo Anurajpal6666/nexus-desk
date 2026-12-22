@@ -15,6 +15,7 @@ TOPIC_ENCODER_PATH = ARTIFACT_DIR / "topic_encoder.pkl"
 PRIORITY_ENCODER_PATH = ARTIFACT_DIR / "priority_encoder.pkl"
 REASON_ENCODER_PATH = ARTIFACT_DIR / "reason_encoder.pkl"
 MODEL_CONFIG_PATH = ARTIFACT_DIR / "model_config.pkl"
+WEIGHTS_NP_PATH = ARTIFACT_DIR / "weights_np.npz"
 
 # Database and dataset paths (use writable /tmp on Vercel serverless)
 _default_db = Path("/tmp/support.db") if os.getenv("VERCEL") else BASE_DIR / "support.db"
